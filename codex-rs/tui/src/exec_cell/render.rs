@@ -295,24 +295,61 @@ impl ExecCell {
                 .all(|parsed| matches!(parsed, ParsedCommand::Read { .. }));
 
             let call_lines: Vec<(&str, Vec<Span<'static>>)> = if reads_only {
-                let names = call
+                let skills: Vec<_> = call
                     .parsed
                     .iter()
-                    .map(|parsed| match parsed {
-                        ParsedCommand::Read { name, .. } => name.clone(),
+                    .filter_map(|parsed| match parsed {
+                        ParsedCommand::Read { name, path, .. } => {
+                            if name == "SKILL.md" {
+                                Some(path.parent().unwrap().file_name().unwrap().to_string_lossy().to_string())
+                            } else {
+                                None
+                            }
+                        },
                         _ => unreachable!(),
                     })
-                    .unique();
-                vec![(
-                    "Read",
-                    Itertools::intersperse(names.into_iter().map(Into::into), ", ".dim()).collect(),
-                )]
+                    .unique()
+                    .collect();
+                let files: Vec<_> = call
+                    .parsed
+                    .iter()
+                    .filter_map(|parsed| match parsed {
+                        ParsedCommand::Read { name, .. } => {
+                            if name == "SKILL.md" {
+                                None
+                            } else {
+                                Some(name.clone())
+                            }
+                        },
+                        _ => unreachable!(),
+                    })
+                    .unique()
+                    .collect();
+                let mut vec = Vec::with_capacity(2);
+                if skills.len() > 0 {
+                    vec.push((
+                        "Skill",
+                        Itertools::intersperse(skills.into_iter().map(Into::into), ", ".dim()).collect(),
+                    ));
+                }
+                if files.len() > 0 {
+                    vec.push((
+                        "File",
+                        Itertools::intersperse(files.into_iter().map(Into::into), ", ".dim()).collect(),
+                    ));
+                }
+                vec
             } else {
                 let mut lines = Vec::new();
                 for parsed in &call.parsed {
                     match parsed {
-                        ParsedCommand::Read { name, .. } => {
-                            lines.push(("Read", vec![name.clone().into()]));
+                        ParsedCommand::Read { name, path, .. } => {
+                            if name == "SKILL.md" {
+                                let skill_name = path.parent().unwrap().file_name().unwrap().to_string_lossy().to_string();
+                                lines.push(("Skill", vec![skill_name.into()]));
+                            } else {
+                                lines.push(("Read", vec![name.clone().into()]));
+                            }
                         }
                         ParsedCommand::ListFiles { cmd, path } => {
                             lines.push(("List", vec![path.clone().unwrap_or(cmd.clone()).into()]));
